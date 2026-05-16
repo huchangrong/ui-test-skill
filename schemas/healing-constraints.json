@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "healing-constraints",
+  "title": "HealingConstraints",
+  "description": "Schema for self-healing selector constraints",
+  "type": "object",
+  "properties": {
+    "must_be_within": {
+      "type": "string",
+      "description": "CSS selector that the target element must be a descendant of"
+    },
+    "must_match_position": {
+      "type": "object",
+      "description": "Positional constraint for the target element",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "tolerance": { "type": "number", "minimum": 0 }
+      }
+    },
+    "must_contain_text": {
+      "type": "string",
+      "description": "Text content that the target element must contain"
+    },
+    "must_have_attributes": {
+      "type": "object",
+      "description": "Attributes that the target element must have",
+      "additionalProperties": { "type": "string" }
+    },
+    "must_not_match": {
+      "type": "array",
+      "description": "Patterns that the healed selector must not match",
+      "items": { "type": "string" }
+    },
+    "fallback_chain": {
+      "type": "array",
+      "description": "Ordered list of fallback selectors to try",
+      "items": { "type": "string" }
+    },
+    "semantic_constraints": {
+      "type": "object",
+      "description": "Semantic constraints for element matching",
+      "properties": {
+        "role": { "type": "string" },
+        "label_pattern": { "type": "string" },
+        "interaction_type": {
+          "type": "string",
+          "enum": ["click", "input", "select", "navigation"]
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,51 @@
+stages:
+  - test
+  - report
+
+variables:
+  PLAYWRIGHT_BROWSERS_PATH: "0"
+  NODE_VERSION: "20"
+
+.ui-test-base:
+  image: node:${NODE_VERSION}-slim
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends libnss3 libatk-bridge2.0-0 libdrm2 libxkbcommon0 libgbm1 libasound2 libxshmfence1
+    - npm ci
+    - npx playwright install --with-deps chromium
+
+ui-test:
+  stage: test
+  extends: .ui-test-base
+  script:
+    - npm run build
+    - npm run test -- --ci --reporters=default --reporters=jest-junit
+  artifacts:
+    when: always
+    paths:
+      - coverage/
+      - test-results/
+    reports:
+      junit: test-results/junit.xml
+    expire_in: 7 days
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+ui-report:
+  stage: report
+  extends: .ui-test-base
+  needs:
+    - ui-test
+  script:
+    - npm run build
+    - npm run self-test -- --ci --json --outputFile=self-test-results.json
+    - node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('self-test-results.json','utf8'));const html=require('./dist/report/html-report').generateInteractiveHTMLReport({run_id:process.env.CI_PIPELINE_ID||'local',timestamp:Date.now(),status:r.numFailedTests===0?'OK':'ERROR',health_score:r.numPassedTests/r.numTotalTests*100,defects:[],actions:[]});fs.writeFileSync('ui-health-report.html',html);"
+  artifacts:
+    when: always
+    paths:
+      - ui-health-report.html
+      - self-test-results.json
+    expire_in: 30 days
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

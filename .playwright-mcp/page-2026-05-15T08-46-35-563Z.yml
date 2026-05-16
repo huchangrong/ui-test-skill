@@ -1,0 +1,23 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - img [ref=e6]
+    - heading "合规流程管理系统" [level=2] [ref=e9]
+    - paragraph [ref=e10]: 智能合规审核 · 流程自动化 · AI 驱动决策
+    - form "登录表单" [ref=e11]:
+      - generic [ref=e15]:
+        - img [ref=e18]
+        - textbox "用户名" [ref=e20]: admin
+      - generic [ref=e24]:
+        - img [ref=e27]
+        - textbox "密码" [ref=e30]: admin123
+        - img [ref=e33] [cursor=pointer]
+      - generic [ref=e37]:
+        - generic [ref=e38] [cursor=pointer]:
+          - generic [ref=e39]:
+            - checkbox "记住我"
+          - generic [ref=e41]: 记住我
+        - link "忘记密码？" [ref=e42] [cursor=pointer]:
+          - /url: "#"
+      - button "登录" [ref=e43] [cursor=pointer]:
+        - generic [ref=e45]: 登 录
+    - generic [ref=e46]: "默认账号: admin / admin123"

@@ -1,0 +1,58 @@
+name: ui-test-skill
+version: "0.1.0"
+description: AI驱动的UI测试工程助手，基于Playwright构建九维度点击观测能力
+triggers:
+  keywords:
+    - 测试页面
+    - 检查UI
+    - 探索页面
+    - test ui
+    - check layout
+    - visual regression
+    - accessibility audit
+    - performance test
+    - cross browser
+capabilities:
+  - click-observation
+  - visual-regression
+  - accessibility-audit
+  - performance-profiling
+  - layout-validation
+  - cross-browser-testing
+  - interaction-flow
+  - responsive-check
+  - element-state-inspection
+modes:
+  quick:
+    dimensions:
+      - click-observation
+      - layout-validation
+      - element-state-inspection
+    description: 快速模式，仅执行核心维度检测
+  standard:
+    dimensions:
+      - click-observation
+      - visual-regression
+      - accessibility-audit
+      - layout-validation
+      - element-state-inspection
+    description: 标准模式，覆盖主要测试维度
+  deep:
+    dimensions:
+      - click-observation
+      - visual-regression
+      - accessibility-audit
+      - performance-profiling
+      - layout-validation
+      - cross-browser-testing
+      - interaction-flow
+      - responsive-check
+      - element-state-inspection
+    description: 深度模式，全九维度完整检测
+  exploratory:
+    dimensions:
+      - click-observation
+      - interaction-flow
+      - responsive-check
+      - element-state-inspection
+    description: 探索模式，侧重交互与响应式发现

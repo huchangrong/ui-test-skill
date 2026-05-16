@@ -1,0 +1,43 @@
+base_url: "http://localhost:3000"
+
+auth:
+  type: "none|cookie|localStorage|header"
+  credentials:
+    key: "value"
+
+performance_thresholds:
+  lcp: 2500
+  fcp: 1800
+  cls: 0.1
+  ttfb: 800
+  fid: 100
+  inp: 200
+
+data_isolation:
+  enabled: true
+  prefix_template: "ui_test_{run_id}_{timestamp}"
+  cleanup_on_teardown: true
+
+viewports:
+  - name: "desktop"
+    width: 1920
+    height: 1080
+  - name: "tablet"
+    width: 768
+    height: 1024
+  - name: "mobile"
+    width: 375
+    height: 812
+
+browsers:
+  - "chromium"
+  - "webkit"
+  - "firefox"
+
+mask_regions:
+  - selector: ".user-info"
+    label: "PII"
+
+setup_state:
+  cookies: []
+  localStorage: []

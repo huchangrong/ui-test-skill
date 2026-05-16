@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "idempotency-report",
+  "title": "IdempotencyReport",
+  "description": "Schema for idempotency verification report",
+  "type": "object",
+  "required": ["action_id", "selector", "runs", "is_idempotent"],
+  "properties": {
+    "action_id": {
+      "type": "string",
+      "description": "Unique identifier for the action being tested"
+    },
+    "selector": {
+      "type": "string",
+      "description": "Selector used for the action"
+    },
+    "intent": {
+      "type": "string",
+      "description": "Intent description for the action"
+    },
+    "runs": {
+      "type": "array",
+      "description": "Results from each repeated execution",
+      "items": {
+        "type": "object",
+        "required": ["run_number", "timestamp", "status"],
+        "properties": {
+          "run_number": { "type": "number" },
+          "timestamp": { "type": "number" },
+          "status": {
+            "type": "string",
+            "enum": ["SUCCESS", "FAILURE", "ERROR"]
+          },
+          "dom_hash": { "type": "string" },
+          "visual_hash": { "type": "string" },
+          "side_effects": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "response_time_ms": { "type": "number" }
+        }
+      }
+    },
+    "is_idempotent": {
+      "type": "boolean",
+      "description": "Whether the action produces consistent results across runs"
+    },
+    "consistency_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Score measuring result consistency across runs"
+    },
+    "deviations": {
+      "type": "array",
+      "description": "List of detected deviations between runs",
+      "items": {
+        "type": "object",
+        "required": ["type", "description"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["dom_change", "visual_change", "state_change", "side_effect", "timing_variance"]
+          },
+          "description": { "type": "string" },
+          "run_a": { "type": "number" },
+          "run_b": { "type": "number" },
+          "severity": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          }
+        }
+      }
+    },
+    "ai_assisted": { "type": "boolean" },
+    "degradation_level": { "type": "number" }
+  },
+  "additionalProperties": false
+}

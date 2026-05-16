@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "persistence-report",
+  "title": "PersistenceReport",
+  "description": "Schema for state persistence verification report",
+  "type": "object",
+  "required": ["action_id", "selector", "checkpoints", "is_persistent"],
+  "properties": {
+    "action_id": {
+      "type": "string",
+      "description": "Unique identifier for the action being tested"
+    },
+    "selector": {
+      "type": "string",
+      "description": "Selector used for the action"
+    },
+    "intent": {
+      "type": "string",
+      "description": "Intent description for the action"
+    },
+    "checkpoints": {
+      "type": "array",
+      "description": "State checkpoints after action execution",
+      "items": {
+        "type": "object",
+        "required": ["checkpoint_name", "timestamp", "passed"],
+        "properties": {
+          "checkpoint_name": { "type": "string" },
+          "timestamp": { "type": "number" },
+          "passed": { "type": "boolean" },
+          "expected_state": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "actual_state": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "diff": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "is_persistent": {
+      "type": "boolean",
+      "description": "Whether the state persists correctly after the action"
+    },
+    "persistence_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Score measuring state persistence reliability"
+    },
+    "violations": {
+      "type": "array",
+      "description": "List of state persistence violations",
+      "items": {
+        "type": "object",
+        "required": ["type", "description"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["state_lost", "state_corrupted", "unexpected_mutation", "race_condition"]
+          },
+          "description": { "type": "string" },
+          "checkpoint": { "type": "string" },
+          "severity": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "critical"]
+          },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "ai_assisted": { "type": "boolean" },
+    "degradation_level": { "type": "number" }
+  },
+  "additionalProperties": false
+}

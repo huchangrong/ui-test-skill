@@ -1,0 +1,146 @@
+name: UI Test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Test suite to run'
+        required: false
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - full
+
+jobs:
+  ui-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run UI Tests
+        id: ui-test
+        run: |
+          SUITE="${{ github.event.inputs.suite || 'smoke' }}"
+          npm run self-test -- --suite $SUITE
+        env:
+          NODE_ENV: test
+
+      - name: Generate Report
+        if: always()
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const outputDir = 'test-output';
+            if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
+            const reportPath = path.join(outputDir, 'ui_health_report.json');
+            if (fs.existsSync(reportPath)) {
+              const report = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
+              const score = report.health_score;
+              let status = 'OK';
+              let emoji = '🟢';
+              if (score < 50) { status = 'ERROR'; emoji = '🔴'; }
+              else if (score < 80) { status = 'WARNING'; emoji = '🟡'; }
+              fs.writeFileSync(outputDir + '/pr_health_score.txt', score.toString());
+              fs.writeFileSync(outputDir + '/pr_health_status.txt', status);
+              fs.writeFileSync(outputDir + '/pr_health_emoji.txt', emoji);
+            }
+          "
+
+      - name: Upload Traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-traces
+          path: test-output/traces/
+          retention-days: 30
+
+      - name: Upload Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-screenshots
+          path: test-output/screenshots/
+          retention-days: 10
+
+      - name: Upload Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-health-report
+          path: test-output/
+
+      - name: Post PR Comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            let score = 'N/A';
+            let emoji = '⚪';
+            let status = 'UNKNOWN';
+
+            try {
+              score = fs.readFileSync('test-output/pr_health_score.txt', 'utf-8').trim();
+              status = fs.readFileSync('test-output/pr_health_status.txt', 'utf-8').trim();
+              emoji = fs.readFileSync('test-output/pr_health_emoji.txt', 'utf-8').trim();
+            } catch (e) {}
+
+            let body = `## UI Health Check ${emoji} Score: ${score}/100\n\n**Status**: ${status}\n`;
+
+            try {
+              const report = JSON.parse(fs.readFileSync('test-output/ui_health_report.json', 'utf-8'));
+              const defects = report.defects || [];
+              const critical = defects.filter(d => d.severity === 'critical').length;
+              const high = defects.filter(d => d.severity === 'high').length;
+              const medium = defects.filter(d => d.severity === 'medium').length;
+              const low = defects.filter(d => d.severity === 'low').length;
+
+              body += `\n| Severity | Count |\n|----------|-------|\n| Critical | ${critical} |\n| High | ${high} |\n| Medium | ${medium} |\n| Low | ${low} |\n`;
+
+              const actions = report.actions || [];
+              const autoFixable = actions.filter(a => a.type === 'auto_fixable').length;
+              const needsHuman = actions.filter(a => a.type === 'needs_human').length;
+              body += `\n- **Auto-fixable**: ${autoFixable}\n- **Needs Human**: ${needsHuman}\n`;
+            } catch (e) {}
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: body
+            });
+
+      - name: Set Exit Code
+        if: always()
+        run: |
+          STATUS="ERROR"
+          if [ -f test-output/pr_health_status.txt ]; then
+            STATUS=$(cat test-output/pr_health_status.txt)
+          fi
+          if [ "$STATUS" = "ERROR" ]; then
+            exit 1
+          fi
+          exit 0

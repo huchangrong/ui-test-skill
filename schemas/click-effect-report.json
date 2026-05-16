@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "click-effect-report",
+  "title": "ClickEffectReport",
+  "description": "Schema for click effect observation report",
+  "type": "object",
+  "required": ["click_id", "timestamp", "selector", "aggregate_status"],
+  "properties": {
+    "click_id": {
+      "type": "string",
+      "description": "Unique identifier for the click event"
+    },
+    "timestamp": {
+      "type": "number",
+      "description": "Unix timestamp of the click event"
+    },
+    "selector": {
+      "type": "string",
+      "description": "Selector used to locate the element"
+    },
+    "intent": {
+      "type": "string",
+      "description": "Intent description for the click action"
+    },
+    "pre_click_validation": {
+      "type": "object",
+      "description": "Pre-click validation results",
+      "required": ["hit_target", "timing_validity", "accessibility"],
+      "properties": {
+        "hit_target": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "boolean" },
+            "actual_element": { "type": "string" },
+            "offset_pixels": { "type": "number" }
+          }
+        },
+        "timing_validity": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "boolean" },
+            "disabled": { "type": "boolean" },
+            "in_transition": { "type": "boolean" },
+            "pending_requests": { "type": "boolean" }
+          }
+        },
+        "accessibility": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "boolean" },
+            "role": { "type": "string" },
+            "tabindex": { "type": "number" },
+            "aria_label": { "type": "string" },
+            "min_touch_size_met": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "response_detection": {
+      "type": "object",
+      "required": ["status", "dimensions", "response_time_ms"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["RESPONDED", "NO_RESPONSE", "TIMEOUT"]
+        },
+        "dimensions": {
+          "type": "object",
+          "required": ["url_changed", "dom_mutations", "visual_change", "network_requests"],
+          "properties": {
+            "url_changed": { "type": "boolean" },
+            "dom_mutations": { "type": "number" },
+            "visual_change": { "type": "boolean" },
+            "network_requests": { "type": "number" }
+          }
+        },
+        "response_time_ms": { "type": "number" }
+      }
+    },
+    "error_detection": {
+      "type": "object",
+      "required": ["status", "signals"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["CLEAN", "ERRORS_DETECTED", "PAGE_CRASHED"]
+        },
+        "signals": {
+          "type": "object",
+          "required": ["console_errors", "network_errors", "visible_error_ui", "page_crashed"],
+          "properties": {
+            "console_errors": { "type": "number" },
+            "network_errors": { "type": "number" },
+            "visible_error_ui": { "type": "boolean" },
+            "page_crashed": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "expectation_check": {
+      "type": "object",
+      "required": ["mode", "result"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["script_assertion", "ai_perception", "none"]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["PASS", "FAIL", "SKIP"]
+        },
+        "details": { "type": "string" }
+      }
+    },
+    "side_effect_analysis": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["CLEAN", "UNEXPECTED_CHANGES"]
+        },
+        "unexpected_changes": {
+          "type": "object",
+          "properties": {
+            "localStorage": { "type": "array", "items": { "type": "string" } },
+            "sessionStorage": { "type": "array", "items": { "type": "string" } },
+            "cookies": { "type": "array", "items": { "type": "string" } },
+            "windows_opened": { "type": "number" }
+          }
+        }
+      }
+    },
+    "aggregate_status": {
+      "type": "string",
+      "enum": ["EXPECTED_CHANGE", "UNEXPECTED_CHANGE", "NO_RESPONSE", "ERROR", "DEGRADED_OBSERVATION"]
+    },
+    "ai_assisted": { "type": "boolean" },
+    "degradation_level": { "type": "number" }
+  },
+  "additionalProperties": false
+}

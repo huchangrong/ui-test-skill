@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(node -e \"const s = require\\('./dist/index'\\); console.log\\('Exports:', Object.keys\\(s\\)\\)\")",
+      "Bash(npx playwright *)",
+      "Bash(node run-compliance-test.js)",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(node run-enhanced-report.js)",
+      "Bash(node -e \"const r = require\\('./test-output-report/ui_health_report.json'\\); console.log\\(JSON.stringify\\(r.defects[0], null, 2\\)\\)\")",
+      "Bash(node acceptance-test.js)",
+      "Bash(node -e \"try { require\\('./dist/index.js'\\); console.log\\('Module loaded OK'\\); } catch\\(e\\) { console.log\\('Load error:', e.message\\); }\")",
+      "Bash(ls -d test-compliance* test-output*)"
+    ]
+  }
+}
