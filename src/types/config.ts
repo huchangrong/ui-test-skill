@@ -90,6 +90,13 @@ export interface AuthConfig {
   headers?: Record<string, string>;
 }
 
+export interface AIEndpointConfig {
+  ollama_base_url?: string;
+  openai_base_url?: string;
+  openai_api_key?: string;
+  request_timeout_ms?: number;
+}
+
 export interface SkillConfig {
   performance_thresholds?: PerformanceThreshold[];
   concurrency_limits?: ConcurrencyLimits;
@@ -107,4 +114,6 @@ export interface SkillConfig {
   dataPrefix?: string;
   screenshotDir?: string;
   baseUrl?: string;
+  ai_endpoints?: AIEndpointConfig;
+  skipTargetReachabilityCheck?: boolean;
 }

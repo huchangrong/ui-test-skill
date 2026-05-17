@@ -1,4 +1,6 @@
 import { AIDecisionMatrix } from './decision-matrix';
+import { PNG } from 'pngjs';
+import pixelmatch from 'pixelmatch';
 
 export interface VisualAnalysisResult {
   is_real_defect: boolean;
@@ -8,7 +10,13 @@ export interface VisualAnalysisResult {
 }
 
 export class VisualAnalyzer {
-  constructor(private decisionMatrix: AIDecisionMatrix) {}
+  private ollamaBaseUrl: string;
+  private requestTimeoutMs: number;
+
+  constructor(private decisionMatrix: AIDecisionMatrix, aiEndpoints?: { ollama_base_url?: string; request_timeout_ms?: number }) {
+    this.ollamaBaseUrl = aiEndpoints?.ollama_base_url || process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
+    this.requestTimeoutMs = aiEndpoints?.request_timeout_ms || 30000;
+  }
 
   async analyzeLayoutDiff(
     beforeScreenshot: Buffer,
@@ -81,8 +89,8 @@ export class VisualAnalyzer {
       };
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
-      const response = await fetch('http://localhost:11434/api/visual-analyze', {
+      const timeout = setTimeout(() => controller.abort(), this.requestTimeoutMs);
+      const response = await fetch(`${this.ollamaBaseUrl}/api/visual-analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -133,7 +141,33 @@ export class VisualAnalyzer {
       return 100;
     }
 
-    const sizeDiff = Math.abs(before.length - after.length) / Math.max(before.length, after.length);
-    return sizeDiff * 100;
+    try {
+      const beforeImg = PNG.sync.read(before);
+      const afterImg = PNG.sync.read(after);
+
+      const width = Math.max(beforeImg.width, afterImg.width);
+      const height = Math.max(beforeImg.height, afterImg.height);
+
+      if (beforeImg.width !== afterImg.width || beforeImg.height !== afterImg.height) {
+        const sizeDiff = Math.abs(before.length - after.length) / Math.max(before.length, after.length);
+        return Math.min(sizeDiff * 100 + 10, 100);
+      }
+
+      const totalPixels = width * height;
+      const diffImg = new PNG({ width, height });
+      const mismatchedPixels = pixelmatch(
+        beforeImg.data,
+        afterImg.data,
+        diffImg.data,
+        width,
+        height,
+        { threshold: 0.1 }
+      );
+
+      return (mismatchedPixels / totalPixels) * 100;
+    } catch {
+      const sizeDiff = Math.abs(before.length - after.length) / Math.max(before.length, after.length);
+      return sizeDiff * 100;
+    }
   }
 }

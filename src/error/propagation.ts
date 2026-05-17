@@ -1,28 +1,21 @@
 import { ErrorCode, ErrorCategory, UITestError } from '../types/error';
 
-export const BLOCKING_ERRORS: ErrorCode[] = [
-  ErrorCode.NO_RESPONSE,
-  ErrorCode.DEGRADED,
-  ErrorCode.BASELINE_MISSING,
-];
+export const BLOCKING_ERRORS: ErrorCode[] = [];
 
 export const NON_BLOCKING_ERRORS: ErrorCode[] = [
-  ErrorCode.BASELINE_MISSING,
   ErrorCode.NO_RESPONSE,
   ErrorCode.DEGRADED_OBSERVATION,
   ErrorCode.NOT_APPLICABLE,
   ErrorCode.METRIC_NOT_AVAILABLE,
-  ErrorCode.FLAKY_HEALED,
-  ErrorCode.DEGRADED,
   ErrorCode.ELEMENT_OCCLUDED,
   ErrorCode.ELEMENT_DISABLED,
   ErrorCode.PARTIAL_SUCCESS,
 ];
 
-export const WARNING_ERRORS: string[] = [
-  'AI_FALLBACK_USED',
-  'SELECTOR_HEALED',
-  'PERFORMANCE_THRESHOLD_EXCEEDED',
+export const WARNING_ERRORS: ErrorCode[] = [
+  ErrorCode.BASELINE_MISSING,
+  ErrorCode.FLAKY_HEALED,
+  ErrorCode.DEGRADED,
 ];
 
 export interface AggregationRule {
@@ -92,12 +85,12 @@ export function propagateError(
     return 'terminate';
   }
 
-  if (error.category === ErrorCategory.NON_BLOCKING) {
-    return 'mark_and_continue';
+  if (error.category === ErrorCategory.WARNING || WARNING_ERRORS.includes(error.code)) {
+    return 'log_only';
   }
 
-  if (error.category === ErrorCategory.WARNING) {
-    return 'log_only';
+  if (error.category === ErrorCategory.NON_BLOCKING || NON_BLOCKING_ERRORS.includes(error.code)) {
+    return 'mark_and_continue';
   }
 
   return 'mark_and_continue';

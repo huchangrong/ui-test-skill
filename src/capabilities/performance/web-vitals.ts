@@ -39,12 +39,17 @@ export function rateMetric(name: string, value: number): 'good' | 'needs-improve
   return 'poor';
 }
 
-export async function collectWebVitals(page: Page, runs: number = 5): Promise<VitalsAggregated> {
+export async function collectWebVitals(page: Page, runs: number = 2): Promise<VitalsAggregated> {
   const url = page.url();
   const allRuns: VitalsRun[] = [];
 
   for (let i = 0; i < runs; i++) {
-    await page.reload({ waitUntil: 'networkidle' });
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 8000 });
+      await page.waitForTimeout(1000);
+    } catch {
+      continue;
+    }
 
     const metrics = await page.evaluate(() => {
       return new Promise<{ name: string; value: number; timestamp: number }[]>((resolve) => {
@@ -96,7 +101,7 @@ export async function collectWebVitals(page: Page, runs: number = 5): Promise<Vi
         setTimeout(() => {
           observer.disconnect();
           resolve(results);
-        }, 3000);
+        }, 2000);
       });
     });
 

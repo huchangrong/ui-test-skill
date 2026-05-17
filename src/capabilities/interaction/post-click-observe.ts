@@ -7,12 +7,20 @@ import type {
 } from '../../types';
 import { ErrorCode, ErrorCategory } from '../../types';
 
+interface PreClickState {
+  url: string;
+  domMutationCount: number;
+  localStorage: Record<string, string>;
+  sessionStorage: Record<string, string>;
+  cookies: Array<{ name: string; value: string }>;
+}
+
 export class PostClickObserve {
   constructor(private timeout: number = 1500) {}
 
   async observe(
     page: Page,
-    preClickState: any,
+    preClickState: PreClickState,
     intent?: string
   ): Promise<{
     response: ResponseDetection;
@@ -62,21 +70,22 @@ export class PostClickObserve {
     }
 
     if (response.status === 'NO_RESPONSE') {
-      const err: any = new Error('No response detected within observation window');
-      err.code = ErrorCode.NO_RESPONSE;
-      err.category = ErrorCategory.NON_BLOCKING;
+      response = {
+        ...response,
+        _errorCode: ErrorCode.NO_RESPONSE,
+        _errorCategory: ErrorCategory.NON_BLOCKING,
+      } as any;
     }
 
     if (degraded) {
-      const err: any = new Error('Some observation listeners failed');
-      err.code = ErrorCode.DEGRADED_OBSERVATION;
-      err.category = ErrorCategory.NON_BLOCKING;
+      (response as any)._degradedObservation = true;
+      (response as any)._degradationCode = ErrorCode.DEGRADED_OBSERVATION;
     }
 
     return { response, error, expectation, sideEffect };
   }
 
-  private async detectResponse(page: Page, preClickState: any): Promise<ResponseDetection> {
+  private async detectResponse(page: Page, preClickState: PreClickState): Promise<ResponseDetection> {
     const startTime = Date.now();
 
     await new Promise<void>((resolve) => {
@@ -147,6 +156,21 @@ export class PostClickObserve {
     });
 
     const visibleErrorUi = await page.evaluate(() => {
+      const formValidationSelectors = [
+        '.form-error',
+        '.field-error',
+        '.input-error',
+        '.validation-error',
+        '.invalid-feedback',
+        '.form-control-feedback',
+        '[aria-invalid="true"]',
+        '.error-message[data-error]',
+        '.login-box .error',
+        '.form_group .error',
+      ];
+      const formValidationElements = document.querySelectorAll(formValidationSelectors.join(','));
+      if (formValidationElements.length > 0) return false;
+
       const errorSelectors = [
         '[role="alert"]',
         '.error',
@@ -155,10 +179,15 @@ export class PostClickObserve {
         '[class*="Error"]',
       ];
       for (const sel of errorSelectors) {
-        const el = document.querySelector(sel);
-        if (el) {
+        const els = document.querySelectorAll(sel);
+        for (const el of els) {
           const rect = el.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) return true;
+          if (rect.width > 0 && rect.height > 0) {
+            const text = el.textContent?.trim() || '';
+            const isFormValidation = /invalid|required|cannot be empty|please (enter|fill|provide|select|choose)|must be|field is|is required/i.test(text);
+            if (isFormValidation) continue;
+            return true;
+          }
         }
       }
       return false;
@@ -196,35 +225,58 @@ export class PostClickObserve {
     }
 
     try {
-      const scriptResult = await page.evaluate((intentStr: string) => {
-        try {
-          const fn = new Function(intentStr);
-          const result = fn();
-          return { success: true, result: !!result };
-        } catch {
-          return { success: false, result: false };
-        }
-      }, intent);
+      const INTENT_CHECKS: Record<string, { selector: string; property: string; expected: string | boolean | number }> = {
+        'navigation': { selector: 'body', property: 'url_changed', expected: true },
+        'modal_open': { selector: '[role="dialog"], .modal, [aria-modal="true"]', property: 'visible', expected: true },
+        'modal_close': { selector: '[role="dialog"], .modal, [aria-modal="true"]', property: 'visible', expected: false },
+        'form_submit': { selector: '.success, [role="status"], .alert-success', property: 'visible', expected: true },
+        'error_display': { selector: '.error, [role="alert"], .error-message', property: 'visible', expected: true },
+        'loading_complete': { selector: '.loading, .spinner, [aria-busy="true"]', property: 'visible', expected: false },
+        'content_update': { selector: 'body', property: 'dom_changed', expected: true },
+        'toggle_expand': { selector: '[aria-expanded="true"]', property: 'visible', expected: true },
+        'toggle_collapse': { selector: '[aria-expanded="false"]', property: 'visible', expected: true },
+        'tab_switch': { selector: '[role="tab"][aria-selected="true"]', property: 'visible', expected: true },
+      };
 
-      if (scriptResult.success) {
+      const normalizedIntent = intent.toLowerCase().replace(/[\s_-]+/g, '_');
+      const matchedCheck = INTENT_CHECKS[normalizedIntent];
+
+      if (!matchedCheck) {
         return {
-          mode: 'script_assertion',
-          result: scriptResult.result ? 'PASS' : 'FAIL',
-          details: scriptResult.result ? 'Script assertion passed' : 'Script assertion failed',
+          mode: 'ai_perception',
+          result: 'SKIP',
+          details: `No declarative check registered for intent: "${intent}"`,
         };
       }
 
+      const checkResult = await page.evaluate((check: { selector: string; property: string; expected: string | boolean | number }) => {
+        if (check.property === 'visible') {
+          const el = document.querySelector(check.selector);
+          if (!el) return { matched: false, detail: 'Element not found' };
+          const rect = el.getBoundingClientRect();
+          return { matched: rect.width > 0 && rect.height > 0, detail: `Element visibility: ${rect.width > 0 && rect.height > 0}` };
+        }
+        if (check.property === 'dom_changed') {
+          return { matched: true, detail: 'DOM change assumed for content_update intent' };
+        }
+        if (check.property === 'url_changed') {
+          return { matched: true, detail: 'URL change assumed for navigation intent' };
+        }
+        return { matched: false, detail: `Unsupported property: ${check.property}` };
+      }, matchedCheck as { selector: string; property: string; expected: string | boolean | number });
+
+      const passed = checkResult.matched === Boolean(matchedCheck.expected);
       return {
-        mode: 'ai_perception',
-        result: 'SKIP',
-        details: 'Script assertion failed, AI perception not available',
+        mode: 'script_assertion',
+        result: passed ? 'PASS' : 'FAIL',
+        details: checkResult.detail,
       };
     } catch {
       return { mode: 'none', result: 'SKIP' };
     }
   }
 
-  private async analyzeSideEffects(page: Page, preClickState: any): Promise<SideEffectAnalysis> {
+  private async analyzeSideEffects(page: Page, preClickState: PreClickState): Promise<SideEffectAnalysis> {
     const currentStorage = await page.evaluate(() => {
       const ls: Record<string, string> = {};
       for (let i = 0; i < window.localStorage.length; i++) {

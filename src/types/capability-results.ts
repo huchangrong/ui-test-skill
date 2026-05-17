@@ -7,6 +7,7 @@ import type { ConsoleErrorsReport } from '../capabilities/layout/console-errors'
 import type { ResponsiveImageReport } from '../capabilities/layout/responsive-images';
 import type { CrossBrowserResult } from '../capabilities/cross-platform/cross-browser';
 import type { CrossViewportResult } from '../capabilities/cross-platform/cross-viewport';
+import type { PreClickValidation } from './click-effect';
 
 export interface CapabilityResultMap {
   visual_regression?: VisualDiffResult;
@@ -18,4 +19,5 @@ export interface CapabilityResultMap {
   responsive_images?: ResponsiveImageReport;
   cross_browser?: CrossBrowserResult;
   cross_viewport?: CrossViewportResult;
+  element_state?: PreClickValidation[];
 }

@@ -74,9 +74,8 @@ export class BrowserManager {
   }
 
   async closeAll(): Promise<void> {
-    for (const instanceId of Array.from(this.contexts.keys())) {
-      await this.closeContext(instanceId);
-    }
+    const contextIds = Array.from(this.contexts.keys());
+    await Promise.all(contextIds.map((id) => this.closeContext(id)));
     if (this.browser) {
       await this.browser.close();
       this.browser = null;

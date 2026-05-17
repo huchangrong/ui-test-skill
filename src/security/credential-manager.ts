@@ -40,9 +40,8 @@ export class CredentialManager {
   }
 
   destroy(): void {
-    this.destroyed = true;
     this.store.clear();
-    this.store = new Map();
+    this.destroyed = true;
   }
 
   isDestroyed(): boolean {
@@ -76,7 +75,13 @@ export class CredentialManager {
     let sanitized = output;
     for (const value of this.store.values()) {
       if (value && value.length > 0) {
-        sanitized = sanitized.split(value).join('[REDACTED]');
+        try {
+          const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const regex = new RegExp(escaped, 'g');
+          sanitized = sanitized.replace(regex, '[REDACTED]');
+        } catch {
+          sanitized = sanitized.split(value).join('[REDACTED]');
+        }
       }
     }
     return sanitized;

@@ -19,7 +19,7 @@ export async function collectDOMSnapshot(
   page: Page,
   options?: { maxDepth?: number; includeInvisible?: boolean }
 ): Promise<DOMSnapshot> {
-  const maxDepth = options?.maxDepth ?? 10;
+  const maxDepth = options?.maxDepth ?? 15;
   const includeInvisible = options?.includeInvisible ?? false;
 
   const url = page.url();
@@ -51,11 +51,18 @@ export async function collectDOMSnapshot(
           if (child) children.push(child);
         }
 
-        const directText = Array.from(el.childNodes)
-          .filter((n) => n.nodeType === Node.TEXT_NODE)
-          .map((n) => n.textContent?.trim())
-          .filter((t) => t && t.length > 0)
-          .join(' ');
+        const childNodes = el.childNodes;
+        const textParts: string[] = [];
+        for (let i = 0; i < childNodes.length; i++) {
+          const n = childNodes[i];
+          if (n.nodeType === Node.TEXT_NODE) {
+            const t = n.textContent?.trim();
+            if (t && t.length > 0) {
+              textParts.push(t);
+            }
+          }
+        }
+        const directText = textParts.join(' ');
 
         return {
           tag: el.tagName.toLowerCase(),

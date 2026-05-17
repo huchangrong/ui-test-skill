@@ -11,9 +11,22 @@ const SEVERITY_SCORES: Record<Defect['severity'], number> = {
 
 function calculateHealthScore(defects: Defect[]): number {
   let score = 100;
+
+  const byType: Record<string, Defect[]> = {};
   for (const defect of defects) {
-    score -= SEVERITY_SCORES[defect.severity] || 0;
+    const key = `${defect.type}:${defect.sub_type || ''}`;
+    if (!byType[key]) byType[key] = [];
+    byType[key].push(defect);
   }
+
+  for (const defectsOfType of Object.values(byType)) {
+    const basePenalty = SEVERITY_SCORES[defectsOfType[0].severity] || 0;
+    for (let i = 0; i < defectsOfType.length; i++) {
+      const decay = 1 / (1 + i * 0.8);
+      score -= Math.round(basePenalty * decay);
+    }
+  }
+
   return Math.max(0, Math.min(100, score));
 }
 

@@ -139,7 +139,11 @@ export function mapClickEffectToDefects(reports: ClickEffectReport[]): Defect[] 
         subType = 'no_response';
         break;
       case 'UNEXPECTED_CHANGE':
-        severity = 'high';
+        if (report.response_detection?.status === 'RESPONDED' && report.error_detection?.status !== 'PAGE_CRASHED') {
+          severity = 'medium';
+        } else {
+          severity = 'high';
+        }
         subType = 'unexpected_change';
         break;
       case 'DEGRADED_OBSERVATION':
@@ -219,9 +223,9 @@ export function mapWebVitalsToDefects(vitals: VitalsAggregated): Defect[] {
     let severity: Defect['severity'];
     if (rating === 'poor') {
       severity = value > (thresholds?.['needs-improvement'] ?? thresholds?.poor ?? Infinity) * 2
-        ? 'critical' : 'high';
+        ? 'high' : 'medium';
     } else {
-      severity = 'medium';
+      severity = 'low';
     }
 
     const unit = name === 'CLS' ? '' : 'ms';
@@ -250,9 +254,9 @@ export function mapWebVitalsToDefects(vitals: VitalsAggregated): Defect[] {
 
 export function mapA11yViolationsToDefects(a11y: A11yAuditResult): Defect[] {
   const impactSeverityMap: Record<string, Defect['severity']> = {
-    critical: 'critical',
-    serious: 'high',
-    moderate: 'medium',
+    critical: 'high',
+    serious: 'medium',
+    moderate: 'low',
     minor: 'low',
   };
 

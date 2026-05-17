@@ -18,7 +18,8 @@ export async function applyMaskRegions(page: Page, config: MaskConfig): Promise<
     await page.evaluate(
       ({ selector, maskColor, maskLabel }) => {
         const elements = document.querySelectorAll(selector);
-        elements.forEach((el) => {
+        for (let i = 0; i < elements.length; i++) {
+          const el = elements[i];
           const overlay = document.createElement('div');
           overlay.setAttribute('data-mask-region', 'true');
           overlay.setAttribute('data-mask-label', maskLabel);
@@ -42,7 +43,7 @@ export async function applyMaskRegions(page: Page, config: MaskConfig): Promise<
             parent.style.position = 'relative';
           }
           parent.appendChild(overlay);
-        });
+        }
       },
       { selector: region.selector, maskColor: color, maskLabel: label }
     );

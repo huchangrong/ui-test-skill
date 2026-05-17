@@ -1,6 +1,8 @@
 import type { Page } from 'playwright';
 import * as fs from 'fs';
 import * as path from 'path';
+import { PNG } from 'pngjs';
+import pixelmatch from 'pixelmatch';
 
 export interface ViewportResult {
   viewport: { name: string; width: number; height: number };
@@ -14,24 +16,30 @@ export interface CrossViewportResult {
   timestamp: string;
 }
 
-async function pixelMatch(
-  img1: Buffer,
-  img2: Buffer,
-  width: number,
-  height: number
+async function computePixelDiff(
+  img1Path: string,
+  img2Path: string
 ): Promise<number> {
-  if (img1.length !== img2.length) return 1;
-  let diffPixels = 0;
-  const totalPixels = width * height;
-  for (let i = 0; i < img1.length; i += 4) {
-    const rDiff = Math.abs(img1[i] - img2[i]);
-    const gDiff = Math.abs(img1[i + 1] - img2[i + 1]);
-    const bDiff = Math.abs(img1[i + 2] - img2[i + 2]);
-    if (rDiff > 32 || gDiff > 32 || bDiff > 32) {
-      diffPixels++;
-    }
+  try {
+    const buf1 = fs.readFileSync(img1Path);
+    const buf2 = fs.readFileSync(img2Path);
+    const png1 = PNG.sync.read(buf1);
+    const png2 = PNG.sync.read(buf2);
+
+    const width = Math.max(png1.width, png2.width);
+    const height = Math.max(png1.height, png2.height);
+
+    const totalPixels = width * height;
+    if (totalPixels === 0) return 0;
+
+    const diffImg = new PNG({ width, height });
+    const mismatched = pixelmatch(png1.data, png2.data, diffImg.data, width, height, {
+      threshold: 0.1,
+    });
+    return mismatched / totalPixels;
+  } catch {
+    return 1;
   }
-  return diffPixels / totalPixels;
 }
 
 export async function crossViewportCheck(
@@ -51,7 +59,11 @@ export async function crossViewportCheck(
   ) || viewports[0];
 
   await page.setViewportSize({ width: desktopViewport.width, height: desktopViewport.height });
-  await page.reload({ waitUntil: 'networkidle' });
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 8000 });
+  } catch {
+    await page.waitForTimeout(1000);
+  }
   const desktopScreenshotPath = path.join(screenshotDir, `desktop-${desktopViewport.name}.png`);
   await page.screenshot({ path: desktopScreenshotPath, fullPage: true });
 
@@ -62,7 +74,11 @@ export async function crossViewportCheck(
 
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.reload({ waitUntil: 'networkidle' });
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 8000 });
+    } catch {
+      await page.waitForTimeout(1000);
+    }
 
     const screenshotPath = path.join(screenshotDir, `${viewport.name}-${viewport.width}x${viewport.height}.png`);
     await page.screenshot({ path: screenshotPath, fullPage: true });
@@ -74,8 +90,7 @@ export async function crossViewportCheck(
 
     if (desktopBuffer && viewport.name !== desktopViewport.name) {
       try {
-        const currentBuffer = fs.readFileSync(screenshotPath);
-        const diff = await pixelMatch(desktopBuffer, currentBuffer, viewport.width, viewport.height);
+        const diff = await computePixelDiff(desktopScreenshotPath, screenshotPath);
         entry.diff_from_desktop = Math.round(diff * 10000) / 10000;
       } catch {}
     }

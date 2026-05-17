@@ -1,5 +1,4 @@
 import type { Page } from 'playwright';
-import { ErrorCode, ErrorCategory } from '../../types';
 
 export interface IdempotencyViolation {
   type: 'duplicate_request' | 'duplicate_record' | 'ui_flicker';
@@ -74,9 +73,6 @@ export async function testClickIdempotency(
         await page.waitForTimeout(intervalMs);
       }
     } catch {
-      const err: any = new Error('Element cannot be clicked repeatedly');
-      err.code = ErrorCode.NOT_APPLICABLE;
-      err.category = ErrorCategory.NON_BLOCKING;
       return {
         selector,
         clicks: i + 1,
@@ -113,15 +109,25 @@ export async function testClickIdempotency(
 
   const duplicateRecords = await page.evaluate(() => {
     const allText = document.body?.innerText ?? '';
-    const lines = allText.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+    const rawLines = allText.split('\n');
+    const lines: string[] = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const l = rawLines[i].trim();
+      if (l.length > 0) {
+        lines.push(l);
+      }
+    }
     const counts: Record<string, number> = {};
-    for (const line of lines) {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
       counts[line] = (counts[line] || 0) + 1;
     }
     const duplicates: Array<{ text: string; count: number }> = [];
-    for (const [text, count] of Object.entries(counts)) {
-      if (count > 1 && text.length > 10) {
-        duplicates.push({ text: text.substring(0, 50), count });
+    const entries = Object.entries(counts);
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      if (entry[1] > 1 && entry[0].length > 10) {
+        duplicates.push({ text: entry[0].substring(0, 50), count: entry[1] });
       }
     }
     return duplicates.slice(0, 5);

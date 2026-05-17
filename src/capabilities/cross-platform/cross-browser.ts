@@ -20,25 +20,22 @@ export async function crossBrowserCheck(
   browsers: string[],
   testScript: (page: Page) => Promise<void>
 ): Promise<CrossBrowserResult> {
-  const results: BrowserTestResult[] = [];
-
   const browserLaunchers: Record<string, typeof chromium> = {
     chromium,
     webkit,
     firefox,
   };
 
-  const browserPromises = browsers.map(async (browserName) => {
+  const browserPromises = browsers.map(async (browserName): Promise<BrowserTestResult> => {
     const launcher = browserLaunchers[browserName];
     if (!launcher) {
-      results.push({
+      return {
         browser: browserName,
         screenshot_path: '',
         logs: [],
         errors: [`Unsupported browser: ${browserName}`],
         passed: false,
-      });
-      return;
+      };
     }
 
     const logs: string[] = [];
@@ -59,7 +56,7 @@ export async function crossBrowserCheck(
           errors.push(err.message);
         });
 
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 10000 });
         await testScript(page);
 
         screenshotPath = `screenshots/cross-browser-${browserName}-${Date.now()}.png`;
@@ -74,16 +71,26 @@ export async function crossBrowserCheck(
       passed = false;
     }
 
-    results.push({
+    return {
       browser: browserName,
       screenshot_path: screenshotPath,
       logs,
       errors,
       passed,
-    });
+    };
   });
 
-  await Promise.allSettled(browserPromises);
+  const settled = await Promise.allSettled(browserPromises);
+  const results: BrowserTestResult[] = settled.map((r, i) => {
+    if (r.status === 'fulfilled') return r.value;
+    return {
+      browser: browsers[i],
+      screenshot_path: '',
+      logs: [],
+      errors: [r.reason instanceof Error ? r.reason.message : String(r.reason)],
+      passed: false,
+    };
+  });
 
   const passedCount = results.filter((r) => r.passed).length;
   const totalCount = results.length;

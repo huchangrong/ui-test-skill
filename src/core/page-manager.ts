@@ -119,8 +119,8 @@ export class PageManager {
     return this.page;
   }
 
-  async executeScript<T>(script: string): Promise<T> {
-    return await this.page.evaluate(script);
+  async executeScript<T>(fn: () => T): Promise<T> {
+    return await this.page.evaluate(fn);
   }
 
   async collectDOMSnapshot(): Promise<Record<string, unknown> | null> {

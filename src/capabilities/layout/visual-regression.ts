@@ -66,15 +66,22 @@ export async function findVisualRegression(
   const currentImg = PNG.sync.read(currentBuffer);
   const baselineImg = PNG.sync.read(baselineBuffer);
 
-  const width = Math.max(currentImg.width, baselineImg.width);
-  const height = Math.max(currentImg.height, baselineImg.height);
+  const needsResize = currentImg.width !== baselineImg.width || currentImg.height !== baselineImg.height;
 
+  const targetWidth = needsResize ? Math.max(currentImg.width, baselineImg.width) : currentImg.width;
+  const targetHeight = needsResize ? Math.max(currentImg.height, baselineImg.height) : currentImg.height;
+
+  const comparisonCurrent = needsResize ? resizePNG(currentImg, targetWidth, targetHeight) : currentImg;
+  const comparisonBaseline = needsResize ? resizePNG(baselineImg, targetWidth, targetHeight) : baselineImg;
+
+  const width = targetWidth;
+  const height = targetHeight;
   const diffImg = new PNG({ width, height });
 
   const totalPixels = width * height;
   const mismatchedPixels = pixelmatch(
-    baselineImg.data,
-    currentImg.data,
+    comparisonBaseline.data,
+    comparisonCurrent.data,
     diffImg.data,
     width,
     height,
@@ -86,7 +93,7 @@ export async function findVisualRegression(
   const diffPath = path.join(outputDir, `${screenshotBasename}-diff.png`);
   fs.writeFileSync(diffPath, PNG.sync.write(diffImg));
 
-  const diffRegions = computeDiffRegions(baselineImg, currentImg, width, height);
+  const diffRegions = computeDiffRegions(comparisonBaseline, comparisonCurrent, width, height);
 
   const diffPercentage = totalDiffPercentage;
 
@@ -110,6 +117,24 @@ export async function findVisualRegression(
     diff_method: diffMethod,
     ai_assisted: aiAssisted,
   };
+}
+
+function resizePNG(source: PNG, targetWidth: number, targetHeight: number): PNG {
+  const result = new PNG({ width: targetWidth, height: targetHeight });
+  result.data.fill(0);
+
+  for (let y = 0; y < source.height; y++) {
+    for (let x = 0; x < source.width; x++) {
+      const srcIdx = (y * source.width + x) * 4;
+      const dstIdx = (y * targetWidth + x) * 4;
+      result.data[dstIdx] = source.data[srcIdx];
+      result.data[dstIdx + 1] = source.data[srcIdx + 1];
+      result.data[dstIdx + 2] = source.data[srcIdx + 2];
+      result.data[dstIdx + 3] = source.data[srcIdx + 3];
+    }
+  }
+
+  return result;
 }
 
 function computeDiffRegions(

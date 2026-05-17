@@ -18,7 +18,7 @@ export interface ResponsiveImageReport {
 export async function checkResponsiveImages(page: Page): Promise<ResponsiveImageReport> {
   const url = page.url();
 
-  const issues: ResponsiveImageIssue[] = await page.evaluate(() => {
+  const { issues, checkedCount } = await page.evaluate(() => {
     const result: Array<{
       type: 'missing_srcset' | 'size_mismatch' | 'layout_shift';
       selector: string;
@@ -89,10 +89,8 @@ export async function checkResponsiveImages(page: Page): Promise<ResponsiveImage
       }
     }
 
-    return result;
+    return { issues: result, checkedCount: images.length };
   });
-
-  const checkedCount = await page.evaluate(() => document.querySelectorAll('img').length);
 
   return {
     url,

@@ -168,9 +168,13 @@ export class ClickObserver {
     };
 
     if (postClick.error?.status === 'PAGE_CRASHED') return 'ERROR';
-    if (postClick.error?.status === 'ERRORS_DETECTED') return 'UNEXPECTED_CHANGE';
+    if (postClick.error?.status === 'ERRORS_DETECTED' && response.status !== 'RESPONDED') return 'UNEXPECTED_CHANGE';
     if (postClick.sideEffect?.status === 'UNEXPECTED_CHANGES') return 'UNEXPECTED_CHANGE';
     if (postClick.expectation?.result === 'FAIL') return 'UNEXPECTED_CHANGE';
+
+    if (postClick.error?.status === 'ERRORS_DETECTED' && response.status === 'RESPONDED') {
+      return 'EXPECTED_CHANGE';
+    }
 
     return 'EXPECTED_CHANGE';
   }

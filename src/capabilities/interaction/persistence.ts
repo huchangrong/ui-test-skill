@@ -1,5 +1,4 @@
 import type { Page } from 'playwright';
-import { ErrorCode, ErrorCategory } from '../../types';
 
 export interface PersistenceDiff {
   field: string;
@@ -27,9 +26,6 @@ export async function testPersistence(
   try {
     await page.click(selector, { timeout: 5000 });
   } catch {
-    const err: any = new Error('Page is read-only or element cannot be interacted with');
-    err.code = ErrorCode.NOT_APPLICABLE;
-    err.category = ErrorCategory.NON_BLOCKING;
     return {
       selector,
       is_persistent: false,

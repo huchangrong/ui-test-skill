@@ -11,6 +11,7 @@ export class MemoryMonitor {
   private peakHeapMb: number;
   private intervalId: NodeJS.Timeout | null;
   private readonly MEMORY_LIMIT_MB = 2048;
+  private readonly MAX_SNAPSHOTS = 500;
 
   constructor() {
     this.snapshots = [];
@@ -27,6 +28,9 @@ export class MemoryMonitor {
       rss_mb: mem.rss / (1024 * 1024),
       external_mb: mem.external / (1024 * 1024),
     };
+    if (this.snapshots.length >= this.MAX_SNAPSHOTS) {
+      this.snapshots.shift();
+    }
     this.snapshots.push(snapshot);
     if (snapshot.heapUsed_mb > this.peakHeapMb) {
       this.peakHeapMb = snapshot.heapUsed_mb;
@@ -75,8 +79,8 @@ export class MemoryMonitor {
   }
 
   reset(): void {
+    this.stopMonitoring();
     this.snapshots = [];
     this.peakHeapMb = 0;
-    this.intervalId = null;
   }
 }

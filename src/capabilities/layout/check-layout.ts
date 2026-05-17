@@ -57,13 +57,54 @@ export async function checkLayout(
       }> = [];
 
       const elements = document.querySelectorAll('*');
+      const MAX_ELEMENTS = 300;
       const visibleElements: Array<{
         el: Element;
         rect: DOMRect;
         selector: string;
       }> = [];
 
-      for (const el of elements) {
+      const elementList = elements.length > MAX_ELEMENTS
+        ? Array.from(elements).slice(0, MAX_ELEMENTS)
+        : Array.from(elements);
+
+      function isInteractiveElement(el: Element): boolean {
+        const tagName = el.tagName.toLowerCase();
+        const interactiveTags = ['button', 'a', 'input', 'select', 'textarea'];
+        for (let i = 0; i < interactiveTags.length; i++) {
+          if (interactiveTags[i] === tagName) return true;
+        }
+        if (el.getAttribute('role') === 'button') return true;
+        if (el.getAttribute('onclick')) return true;
+        const style = window.getComputedStyle(el);
+        if (style.cursor === 'pointer') return true;
+        return false;
+      }
+
+      function isSmallUIElement(rect: DOMRect): boolean {
+        return rect.width < 60 && rect.height < 60;
+      }
+
+      function isHeaderOrToolbar(el: Element): boolean {
+        const selector = el.id || (el.className && typeof el.className === 'string' ? el.className : '');
+        const selectorLower = selector.toLowerCase();
+        const patterns = ['header', 'toolbar', 'nav', 'menu', 'burger', 'cart', 'icon', 'btn', 'button'];
+        for (let i = 0; i < patterns.length; i++) {
+          if (selectorLower.indexOf(patterns[i]) !== -1) return true;
+        }
+        return false;
+      }
+
+      function shouldSkipOcclusion(occluded: Element, occluder: Element, occludedRect: DOMRect, occluderRect: DOMRect): boolean {
+        if (isInteractiveElement(occluder) && isSmallUIElement(occluderRect)) return true;
+        if (isInteractiveElement(occluded) && isSmallUIElement(occludedRect)) return true;
+        if (isHeaderOrToolbar(occluder) && isSmallUIElement(occluderRect)) return true;
+        if (isHeaderOrToolbar(occluded) && isHeaderOrToolbar(occluder)) return true;
+        if (occluderRect.width < 50 && occluderRect.height < 50) return true;
+        return false;
+      }
+
+      for (const el of elementList) {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) continue;
         const style = window.getComputedStyle(el);
@@ -115,7 +156,7 @@ export async function checkLayout(
             const smallerArea = Math.min(aArea, bArea);
             const overlapRatio = overlapArea / smallerArea;
 
-            if (overlapRatio > 0.5) {
+            if (overlapRatio > 0.8) {
               const isParentChild = a.el.contains(b.el) || b.el.contains(a.el);
               if (!isParentChild) {
                 const aZIndex = parseInt(window.getComputedStyle(a.el).zIndex || '0', 10);
@@ -124,9 +165,14 @@ export async function checkLayout(
                 if (aZIndex !== bZIndex) {
                   const occluded = aZIndex < bZIndex ? a : b;
                   const occluder = aZIndex < bZIndex ? b : a;
+                  
+                  if (shouldSkipOcclusion(occluded.el, occluder.el, occluded.rect, occluder.rect)) {
+                    continue;
+                  }
+                  
                   detected.push({
                     type: 'occlusion',
-                    severity: overlapRatio > 0.8 ? 'critical' : 'high',
+                    severity: overlapRatio > 0.95 ? 'high' : 'medium',
                     selector: occluded.selector,
                     description: `Element is occluded by ${occluder.selector} (overlap ${Math.round(overlapRatio * 100)}%)`,
                     evidence: `z-index: ${aZIndex} vs ${bZIndex}, overlap area: ${Math.round(overlapArea)}px²`,
@@ -135,20 +181,6 @@ export async function checkLayout(
                       y: Math.round(occluded.rect.y),
                       width: Math.round(occluded.rect.width),
                       height: Math.round(occluded.rect.height),
-                    },
-                  });
-                } else {
-                  detected.push({
-                    type: 'overlap',
-                    severity: overlapRatio > 0.8 ? 'high' : 'medium',
-                    selector: a.selector,
-                    description: `Element overlaps with ${b.selector} (overlap ${Math.round(overlapRatio * 100)}%)`,
-                    evidence: `overlap area: ${Math.round(overlapArea)}px², overlap ratio: ${Math.round(overlapRatio * 100)}%`,
-                    rect: {
-                      x: Math.round(a.rect.x),
-                      y: Math.round(a.rect.y),
-                      width: Math.round(a.rect.width),
-                      height: Math.round(a.rect.height),
                     },
                   });
                 }

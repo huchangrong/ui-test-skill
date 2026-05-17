@@ -1,8 +1,18 @@
+import type { Page } from 'playwright';
+
 export interface RecoveryStrategy {
   action: string;
   retryCount: number;
   retryInterval_ms: number;
   degradation?: string;
+}
+
+export interface RecoveryContext {
+  page?: Page;
+  selector?: string;
+  baselineDir?: string;
+  screenshotPath?: string;
+  error?: Error;
 }
 
 export const RECOVERY_STRATEGIES: Record<string, RecoveryStrategy> = {
@@ -45,7 +55,7 @@ export const RECOVERY_STRATEGIES: Record<string, RecoveryStrategy> = {
 
 export async function attemptRecovery(
   errorCode: string,
-  context?: any
+  context?: RecoveryContext
 ): Promise<{ recovered: boolean; strategy: RecoveryStrategy }> {
   const strategy = RECOVERY_STRATEGIES[errorCode];
 
@@ -69,19 +79,19 @@ export async function attemptRecovery(
 
     switch (strategy.action) {
       case 'wait_and_retry':
-        recovered = attempt < strategy.retryCount;
+        recovered = await executeWaitAndRetry(context, attempt);
         break;
       case 'skip_failed_listener':
         recovered = true;
         break;
       case 'scroll_to_element':
-        recovered = attempt < strategy.retryCount;
+        recovered = await executeScrollToElement(context);
         break;
       case 'wait_for_element_enabled':
-        recovered = attempt < strategy.retryCount;
+        recovered = await executeWaitForElementEnabled(context, attempt);
         break;
       case 'generate_new_baseline':
-        recovered = true;
+        recovered = await executeGenerateNewBaseline(context);
         break;
       case 'use_rule_engine':
         recovered = true;
@@ -96,4 +106,71 @@ export async function attemptRecovery(
   }
 
   return { recovered: false, strategy };
+}
+
+async function executeWaitAndRetry(context: RecoveryContext | undefined, attempt: number): Promise<boolean> {
+  if (!context?.page) {
+    return attempt === 0;
+  }
+
+  try {
+    await context.page.waitForLoadState('networkidle', { timeout: 5000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function executeScrollToElement(context: RecoveryContext | undefined): Promise<boolean> {
+  if (!context?.page || !context.selector) {
+    return false;
+  }
+
+  try {
+    const element = await context.page.$(context.selector);
+    if (!element) return false;
+    await element.scrollIntoViewIfNeeded({ timeout: 5000 });
+    await context.page.waitForTimeout(500);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function executeWaitForElementEnabled(context: RecoveryContext | undefined, attempt: number): Promise<boolean> {
+  if (!context?.page || !context.selector) {
+    return false;
+  }
+
+  try {
+    await context.page.waitForSelector(`${context.selector}:not([disabled])`, {
+      timeout: 3000,
+      state: 'visible',
+    });
+    return true;
+  } catch {
+    return attempt < 2;
+  }
+}
+
+async function executeGenerateNewBaseline(context: RecoveryContext | undefined): Promise<boolean> {
+  if (!context?.baselineDir || !context?.screenshotPath) {
+    return true;
+  }
+
+  try {
+    const fs = await import('fs');
+    const path = await import('path');
+    if (!fs.existsSync(context.baselineDir)) {
+      fs.mkdirSync(context.baselineDir, { recursive: true });
+    }
+    const basename = path.basename(context.screenshotPath, path.extname(context.screenshotPath));
+    const baselinePath = path.join(context.baselineDir, `${basename}.png`);
+    if (fs.existsSync(context.screenshotPath)) {
+      fs.copyFileSync(context.screenshotPath, baselinePath);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

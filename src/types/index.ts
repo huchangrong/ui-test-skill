@@ -53,14 +53,19 @@ export type {
   ErrorPropagationRule,
 } from './error';
 
-export {
+export type {
   ClickDepthMode,
+  ClickDepthDimensionMap,
+} from './config';
+
+export {
   CLICK_DEPTH_DIMENSIONS,
   DEFAULT_CONCURRENCY_LIMITS,
   DEFAULT_EXPLORATION_LIMITS,
 } from './config';
 
 export type {
+  AIEndpointConfig,
   AuthConfig,
   PerformanceThreshold,
   ConcurrencyLimits,
@@ -68,6 +73,5 @@ export type {
   TimeoutConfig,
   ExplorationLimits,
   DimensionSet,
-  ClickDepthDimensionMap,
   SkillConfig,
 } from './config';

@@ -54,16 +54,19 @@ export class IntentKeeper {
     const box = await element.boundingBox();
     if (!box) return false;
 
-    const hint = intent.positional_hint.toLowerCase();
-    const viewportHeight = 800;
-    const viewportWidth = 1280;
+    const viewport = await element.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
 
-    if (hint.includes('top') && box.y < viewportHeight / 3) return true;
-    if (hint.includes('bottom') && box.y > (viewportHeight * 2) / 3) return true;
-    if (hint.includes('left') && box.x < viewportWidth / 3) return true;
-    if (hint.includes('right') && box.x > (viewportWidth * 2) / 3) return true;
+    const hint = intent.positional_hint.toLowerCase();
+
+    if (hint.includes('top') && box.y < viewport.height / 3) return true;
+    if (hint.includes('bottom') && box.y > (viewport.height * 2) / 3) return true;
+    if (hint.includes('left') && box.x < viewport.width / 3) return true;
+    if (hint.includes('right') && box.x > (viewport.width * 2) / 3) return true;
     if (hint.includes('center') || hint.includes('middle')) {
-      if (box.x > viewportWidth / 3 && box.x < (viewportWidth * 2) / 3) return true;
+      if (box.x > viewport.width / 3 && box.x < (viewport.width * 2) / 3) return true;
     }
 
     return false;

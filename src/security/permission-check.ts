@@ -32,6 +32,22 @@ export async function checkCIPermissions(
     }));
   }
 
+  if (token.startsWith('ghp_') && token.length < 10) {
+    return permissions.map((perm) => ({
+      permission: perm,
+      allowed: false,
+      reason: 'Token appears to be malformed',
+    }));
+  }
+
+  if (token.startsWith('eyJ') && token.split('.').length !== 3) {
+    return permissions.map((perm) => ({
+      permission: perm,
+      allowed: false,
+      reason: 'JWT token format invalid',
+    }));
+  }
+
   return permissions.map((perm) => {
     if (ALLOWED_PERMISSIONS.includes(perm)) {
       return { permission: perm, allowed: true };

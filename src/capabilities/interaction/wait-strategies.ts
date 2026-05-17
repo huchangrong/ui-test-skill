@@ -43,11 +43,11 @@ export async function executeWaitStrategy(
 }
 
 async function smartWait(page: Page, timeout: number, interval: number): Promise<void> {
-  const startTime = Date.now();
+  const deadline = Date.now() + timeout;
   let previousSnapshot = '';
   let stableCount = 0;
 
-  while (Date.now() - startTime < timeout) {
+  while (Date.now() < deadline) {
     const currentSnapshot = await page.evaluate(() => {
       return document.querySelectorAll('*').length.toString();
     });
@@ -55,20 +55,9 @@ async function smartWait(page: Page, timeout: number, interval: number): Promise
     if (currentSnapshot !== previousSnapshot) {
       previousSnapshot = currentSnapshot;
       stableCount = 0;
-      const extendedTimeout = Math.min(timeout + 1000, 3000);
-      while (Date.now() - startTime < extendedTimeout) {
-        const nextSnapshot = await page.evaluate(() => {
-          return document.querySelectorAll('*').length.toString();
-        });
-        if (nextSnapshot === currentSnapshot) {
-          stableCount++;
-          if (stableCount >= 3) return;
-        } else {
-          stableCount = 0;
-          previousSnapshot = nextSnapshot;
-        }
-        await new Promise((r) => setTimeout(r, interval));
-      }
+    } else {
+      stableCount++;
+      if (stableCount >= 3) return;
     }
 
     await new Promise((r) => setTimeout(r, interval));
@@ -76,11 +65,12 @@ async function smartWait(page: Page, timeout: number, interval: number): Promise
 }
 
 async function waitForStability(page: Page, timeout: number, interval: number): Promise<void> {
-  const startTime = Date.now();
+  const deadline = Date.now() + timeout;
   let stableCount = 0;
+  let previousDomSize = -1;
 
-  while (Date.now() - startTime < timeout) {
-    const mutationCount = await page.evaluate(() => {
+  while (Date.now() < deadline) {
+    const currentDomSize = await page.evaluate(() => {
       return document.querySelectorAll('*').length;
     });
 
@@ -88,7 +78,11 @@ async function waitForStability(page: Page, timeout: number, interval: number): 
       return (window as any).__pendingRequestCount ?? 0;
     });
 
-    if (pendingRequests === 0) {
+    const domStable = currentDomSize === previousDomSize;
+    const networkStable = pendingRequests === 0;
+    previousDomSize = currentDomSize;
+
+    if (domStable && networkStable) {
       stableCount++;
       if (stableCount >= 3) return;
     } else {

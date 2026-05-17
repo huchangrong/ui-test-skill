@@ -5,9 +5,17 @@ export { UITestEngine } from './core/engine';
 export { BrowserManager } from './core/browser-manager';
 export { PageManager, type PageState } from './core/page-manager';
 export { StateManager } from './core/state-manager';
+export { DegradationDetector, DegradationLevel } from './degradation/detector';
+export { DegradationHandler } from './degradation/handler';
+export { ReportGenerator } from './report/generator';
+export { CredentialManager } from './security/credential-manager';
+export { attemptRecovery, type RecoveryStrategy, type RecoveryContext } from './error/recovery';
+export { propagateError, BLOCKING_ERRORS, NON_BLOCKING_ERRORS, WARNING_ERRORS } from './error/propagation';
+export { ERROR_DEFINITIONS } from './error/codes';
 
 export type {
   SkillConfig,
+  AIEndpointConfig,
   AuthConfig,
   TimeoutConfig,
   Defect,
@@ -57,6 +65,9 @@ export type {
 } from './types';
 
 export { mapAllCapabilityResults } from './report/defect-mappers';
+
+export { PageCrawler, discoverPages } from './crawler';
+export type { DiscoveredPage, CrawlerConfig } from './crawler';
 
 export async function createSkill(config?: SkillConfig): Promise<UITestEngine> {
   const engine = new UITestEngine(config || {});
